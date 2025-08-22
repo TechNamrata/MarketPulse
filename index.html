@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Pulse - Professional Dashboard</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js & Financial Chart Adapter -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Custom Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* Dark Blue-Gray */
+            color: #9CA3AF; /* Gray */
+        }
+        .card {
+            background-color: #1F2937; /* Darker card background */
+            border: 1px solid #374151;
+            transition: all 0.2s ease-in-out;
+        }
+        .card:hover {
+            border-color: #4B5563;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .search-bar:focus-within {
+             box-shadow: 0 0 0 2px #3B82F6;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom scrollbar for news feed */
+        #news-feed::-webkit-scrollbar { width: 6px; }
+        #news-feed::-webkit-scrollbar-track { background: #1F2937; }
+        #news-feed::-webkit-scrollbar-thumb { background: #4B5563; border-radius: 3px; }
+        #news-feed::-webkit-scrollbar-thumb:hover { background: #6B7280; }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="h-screen w-screen overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <div class="max-w-7xl mx-auto">
+
+            <!-- Header and Search -->
+            <header class="mb-8">
+                 <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center space-x-3">
+                        <i data-lucide="activity" class="w-8 h-8 text-blue-500"></i>
+                        <h1 class="text-3xl font-bold text-white">Market Pulse</h1>
+                    </div>
+                    <div class="w-full max-w-sm">
+                        <div class="relative search-bar bg-gray-900 rounded-lg">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i data-lucide="search" class="text-gray-400 w-5 h-5"></i>
+                            </div>
+                            <input type="text" id="searchInput" placeholder="Search by name or symbol..."
+                                   class="w-full bg-transparent text-white pl-10 pr-4 py-2 rounded-lg focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Content -->
+            <main id="dashboardContent" class="hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left Column -->
+                    <div class="lg:col-span-1 flex flex-col gap-6">
+                        <div class="card p-6 rounded-lg fade-in">
+                            <div class="flex items-center gap-4 mb-4">
+                                <img id="companyLogo" src="" alt="Logo" class="w-14 h-14 rounded-full bg-white p-1 object-contain" onerror="this.src='https://placehold.co/60x60/FFFFFF/000000?text=Logo'; this.onerror=null;">
+                                <div>
+                                    <h2 id="companyName" class="text-2xl font-bold text-white"></h2>
+                                    <p id="companySymbol" class="text-lg text-gray-400"></p>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <p id="stockPrice" class="text-4xl font-bold text-white"></p>
+                                <p id="stockChange" class="text-lg font-semibold"></p>
+                            </div>
+                        </div>
+                        <div class="card p-6 rounded-lg fade-in" style="animation-delay: 100ms;">
+                            <h3 class="text-xl font-semibold text-white mb-4">Key Metrics</h3>
+                            <div id="keyMetrics" class="grid grid-cols-2 gap-4 text-sm"></div>
+                        </div>
+                         <div class="card p-6 rounded-lg fade-in" style="animation-delay: 200ms;">
+                            <h3 class="text-xl font-semibold text-white mb-4">Revenue Breakdown</h3>
+                            <div class="h-48"><canvas id="revenueBreakdownChart"></canvas></div>
+                        </div>
+                        <div class="card p-6 rounded-lg fade-in" style="animation-delay: 300ms;">
+                            <h3 class="text-xl font-semibold text-white mb-4">Latest News</h3>
+                            <div id="news-feed" class="space-y-4 max-h-64 overflow-y-auto pr-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="lg:col-span-2 flex flex-col gap-6">
+                        <div class="card p-6 rounded-lg fade-in" style="animation-delay: 50ms;">
+                            <h3 class="text-xl font-semibold text-white mb-4">Stock Price History (60 Days)</h3>
+                            <div class="h-96"><canvas id="stockHistoryChart"></canvas></div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="card p-6 rounded-lg fade-in" style="animation-delay: 150ms;">
+                                <h3 class="text-xl font-semibold text-white mb-4">Analyst Ratings</h3>
+                                <div class="h-48"><canvas id="analystRatingsChart"></canvas></div>
+                            </div>
+                            <div class="card p-6 rounded-lg fade-in" style="animation-delay: 250ms;">
+                                <h3 class="text-xl font-semibold text-white mb-4">Market Sentiment</h3>
+                                <div id="sentimentGauge" class="h-48 flex flex-col items-center justify-center"></div>
+                            </div>
+                        </div>
+                        <div class="card p-6 rounded-lg fade-in" style="animation-delay: 350ms;">
+                            <h3 class="text-xl font-semibold text-white mb-4">Quarterly Performance</h3>
+                            <div class="h-64"><canvas id="quarterlyPerformanceChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- UI States -->
+            <div id="initialState" class="text-center py-24">
+                <i data-lucide="bar-chart-2" class="w-16 h-16 text-gray-600 mx-auto mb-4"></i>
+                <h2 class="text-2xl font-semibold text-white">Welcome to Market Pulse</h2>
+                <p class="text-gray-400">Search for a company to begin analyzing market data.</p>
+            </div>
+            <div id="errorState" class="hidden text-center py-24">
+                <i data-lucide="alert-triangle" class="w-16 h-16 text-yellow-500 mx-auto mb-4"></i>
+                <h2 class="text-2xl font-semibold text-yellow-400">Company Not Found</h2>
+                <p id="errorMessage" class="text-gray-400"></p>
+            </div>
+             <div id="loadingState" class="hidden text-center py-24">
+                <svg class="animate-spin h-12 w-12 text-blue-500 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                <p class="mt-4 text-gray-400">Fetching latest market data...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- MOCK DATA (Expanded to 100+ companies with direct logo URLs) ---
+        const COMPANY_SEARCH_INDEX = [
+            { name: 'Apple Inc.', symbol: 'AAPL', logo: 'https://logo.clearbit.com/apple.com' },
+            { name: 'Microsoft Corporation', symbol: 'MSFT', logo: 'https://logo.clearbit.com/microsoft.com' },
+            { name: 'Alphabet Inc.', symbol: 'GOOGL', logo: 'https://logo.clearbit.com/abc.xyz' },
+            { name: 'Amazon.com, Inc.', symbol: 'AMZN', logo: 'https://logo.clearbit.com/amazon.com' },
+            { name: 'NVIDIA Corporation', symbol: 'NVDA', logo: 'https://logo.clearbit.com/nvidia.com' },
+            { name: 'Meta Platforms, Inc.', symbol: 'META', logo: 'https://logo.clearbit.com/meta.com' },
+            { name: 'Tesla, Inc.', symbol: 'TSLA', logo: 'https://logo.clearbit.com/tesla.com' },
+            { name: 'Berkshire Hathaway Inc.', symbol: 'BRK-B', logo: 'https://logo.clearbit.com/berkshirehathaway.com' },
+            { name: 'Eli Lilly and Company', symbol: 'LLY', logo: 'https://logo.clearbit.com/lilly.com' },
+            { name: 'Visa Inc.', symbol: 'V', logo: 'https://logo.clearbit.com/visa.com' },
+            { name: 'JPMorgan Chase & Co.', symbol: 'JPM', logo: 'https://logo.clearbit.com/jpmorganchase.com' },
+            { name: 'Broadcom Inc.', symbol: 'AVGO', logo: 'https://logo.clearbit.com/broadcom.com' },
+            { name: 'UnitedHealth Group Incorporated', symbol: 'UNH', logo: 'https://logo.clearbit.com/unitedhealthgroup.com' },
+            { name: 'Exxon Mobil Corporation', symbol: 'XOM', logo: 'https://logo.clearbit.com/exxonmobil.com' },
+            { name: 'Mastercard Incorporated', symbol: 'MA', logo: 'https://logo.clearbit.com/mastercard.com' },
+            { name: 'Johnson & Johnson', symbol: 'JNJ', logo: 'https://logo.clearbit.com/jnj.com' },
+            { name: 'The Procter & Gamble Company', symbol: 'PG', logo: 'https://logo.clearbit.com/pg.com' },
+            { name: 'The Home Depot, Inc.', symbol: 'HD', logo: 'https://logo.clearbit.com/homedepot.com' },
+            { name: 'Costco Wholesale Corporation', symbol: 'COST', logo: 'https://logo.clearbit.com/costco.com' },
+            { name: 'Oracle Corporation', symbol: 'ORCL', logo: 'https://logo.clearbit.com/oracle.com' },
+            { name: 'Merck & Co., Inc.', symbol: 'MRK', logo: 'https://logo.clearbit.com/merck.com' },
+            { name: 'AbbVie Inc.', symbol: 'ABBV', logo: 'https://logo.clearbit.com/abbvie.com' },
+            { name: 'Chevron Corporation', symbol: 'CVX', logo: 'https://logo.clearbit.com/chevron.com' },
+            { name: 'Adobe Inc.', symbol: 'ADBE', logo: 'https://logo.clearbit.com/adobe.com' },
+            { name: 'The Coca-Cola Company', symbol: 'KO', logo: 'https://logo.clearbit.com/coca-colacompany.com' },
+            { name: 'PepsiCo, Inc.', symbol: 'PEP', logo: 'https://logo.clearbit.com/pepsico.com' },
+            { name: 'Bank of America Corporation', symbol: 'BAC', logo: 'https://logo.clearbit.com/bankofamerica.com' },
+            { name: 'Salesforce, Inc.', symbol: 'CRM', logo: 'https://logo.clearbit.com/salesforce.com' },
+            { name: 'Walmart Inc.', symbol: 'WMT', logo: 'https://logo.clearbit.com/walmart.com' },
+            { name: 'Netflix, Inc.', symbol: 'NFLX', logo: 'https://logo.clearbit.com/netflix.com' },
+            { name: 'Advanced Micro Devices, Inc.', symbol: 'AMD', logo: 'https://logo.clearbit.com/amd.com' },
+            { name: 'Accenture plc', symbol: 'ACN', logo: 'https://logo.clearbit.com/accenture.com' },
+            { name: 'Linde plc', symbol: 'LIN', logo: 'https://logo.clearbit.com/linde.com' },
+            { name: 'McDonald\'s Corporation', symbol: 'MCD', logo: 'https://logo.clearbit.com/mcdonalds.com' },
+            { name: 'The Walt Disney Company', symbol: 'DIS', logo: 'https://logo.clearbit.com/thewaltdisneycompany.com' },
+            { name: 'Cisco Systems, Inc.', symbol: 'CSCO', logo: 'https://logo.clearbit.com/cisco.com' },
+            { name: 'Pfizer Inc.', symbol: 'PFE', logo: 'https://logo.clearbit.com/pfizer.com' },
+            { name: 'Intel Corporation', symbol: 'INTC', logo: 'https://logo.clearbit.com/intel.com' },
+            { name: 'QUALCOMM, Incorporated', symbol: 'QCOM', logo: 'https://logo.clearbit.com/qualcomm.com' },
+            { name: 'Caterpillar Inc.', symbol: 'CAT', logo: 'https://logo.clearbit.com/caterpillar.com' },
+            { name: 'General Electric Company', symbol: 'GE', logo: 'https://logo.clearbit.com/ge.com' },
+            { name: 'International Business Machines Corporation', symbol: 'IBM', logo: 'https://logo.clearbit.com/ibm.com' },
+            { name: 'NIKE, Inc.', symbol: 'NKE', logo: 'https://logo.clearbit.com/nike.com' },
+            { name: 'Starbucks Corporation', symbol: 'SBUX', logo: 'https://logo.clearbit.com/starbucks.com' },
+            { name: 'Wells Fargo & Company', symbol: 'WFC', logo: 'https://logo.clearbit.com/wellsfargo.com' },
+            { name: 'AT&T Inc.', symbol: 'T', logo: 'https://logo.clearbit.com/att.com' },
+            { name: 'Verizon Communications Inc.', symbol: 'VZ', logo: 'https://logo.clearbit.com/verizon.com' },
+            { name: 'Morgan Stanley', symbol: 'MS', logo: 'https://logo.clearbit.com/morganstanley.com' },
+            { name: 'Goldman Sachs Group, Inc.', symbol: 'GS', logo: 'https://logo.clearbit.com/gs.com' },
+            { name: 'Boeing Company', symbol: 'BA', logo: 'https://logo.clearbit.com/boeing.com' },
+            { name: '3M Company', symbol: 'MMM', logo: 'https://logo.clearbit.com/3m.com' },
+            { name: 'American Express Company', symbol: 'AXP', logo: 'https://logo.clearbit.com/americanexpress.com' },
+            { name: 'Amgen Inc.', symbol: 'AMGN', logo: 'https://logo.clearbit.com/amgen.com' },
+            { name: 'Honeywell International Inc.', symbol: 'HON', logo: 'https://logo.clearbit.com/honeywell.com' },
+            { name: 'Union Pacific Corporation', symbol: 'UNP', logo: 'https://logo.clearbit.com/up.com' },
+            { name: 'Lowe\'s Companies, Inc.', symbol: 'LOW', logo: 'https://logo.clearbit.com/lowes.com' },
+            { name: 'United Parcel Service, Inc.', symbol: 'UPS', logo: 'https://logo.clearbit.com/ups.com' },
+            { name: 'NextEra Energy, Inc.', symbol: 'NEE', logo: 'https://logo.clearbit.com/nexteraenergy.com' },
+            { name: 'Philip Morris International Inc.', symbol: 'PM', logo: 'https://logo.clearbit.com/pmi.com' },
+            { name: 'Texas Instruments Incorporated', symbol: 'TXN', logo: 'https://logo.clearbit.com/ti.com' },
+            { name: 'RTX Corporation', symbol: 'RTX', logo: 'https://logo.clearbit.com/rtx.com' },
+            { name: 'The Charles Schwab Corporation', symbol: 'SCHW', logo: 'https://logo.clearbit.com/schwab.com' },
+            { name: 'Deere & Company', symbol: 'DE', logo: 'https://logo.clearbit.com/deere.com' },
+            { name: 'Lockheed Martin Corporation', symbol: 'LMT', logo: 'https://logo.clearbit.com/lockheedmartin.com' },
+            { name: 'Bristol-Myers Squibb Company', symbol: 'BMY', logo: 'https://logo.clearbit.com/bms.com' },
+            { name: 'Intuitive Surgical, Inc.', symbol: 'ISRG', logo: 'https://logo.clearbit.com/intuitive.com' },
+            { name: 'S&P Global Inc.', symbol: 'SPGI', logo: 'https://logo.clearbit.com/spglobal.com' },
+            { name: 'Applied Materials, Inc.', symbol: 'AMAT', logo: 'https://logo.clearbit.com/appliedmaterials.com' },
+            { name: 'Gilead Sciences, Inc.', symbol: 'GILD', logo: 'https://logo.clearbit.com/gilead.com' },
+            { name: 'BlackRock, Inc.', symbol: 'BLK', logo: 'https://logo.clearbit.com/blackrock.com' },
+            { name: 'Automatic Data Processing, Inc.', symbol: 'ADP', logo: 'https://logo.clearbit.com/adp.com' },
+            { name: 'Booking Holdings Inc.', symbol: 'BKNG', logo: 'https://logo.clearbit.com/bookingholdings.com' },
+            { name: 'CVS Health Corporation', symbol: 'CVS', logo: 'https://logo.clearbit.com/cvshealth.com' },
+            { name: 'Mondelez International, Inc.', symbol: 'MDLZ', logo: 'https://logo.clearbit.com/mondelezinternational.com' },
+            { name: 'Regeneron Pharmaceuticals, Inc.', symbol: 'REGN', logo: 'https://logo.clearbit.com/regeneron.com' },
+            { name: 'Vertex Pharmaceuticals Incorporated', symbol: 'VRTX', logo: 'https://logo.clearbit.com/vrtx.com' },
+            { name: 'Ford Motor Company', symbol: 'F', logo: 'https://logo.clearbit.com/ford.com' },
+            { name: 'General Motors Company', symbol: 'GM', logo: 'https://logo.clearbit.com/gm.com' },
+            { name: 'Delta Air Lines, Inc.', symbol: 'DAL', logo: 'https://logo.clearbit.com/delta.com' },
+            { name: 'Southwest Airlines Co.', symbol: 'LUV', logo: 'https://logo.clearbit.com/southwest.com' },
+            { name: 'Marriott International, Inc.', symbol: 'MAR', logo: 'https://logo.clearbit.com/marriott.com' },
+            { name: 'Hilton Worldwide Holdings Inc.', symbol: 'HLT', logo: 'https://logo.clearbit.com/hilton.com' },
+            { name: 'FedEx Corporation', symbol: 'FDX', logo: 'https://logo.clearbit.com/fedex.com' },
+            { name: 'Target Corporation', symbol: 'TGT', logo: 'https://logo.clearbit.com/target.com' },
+            { name: 'The TJX Companies, Inc.', symbol: 'TJX', logo: 'https://logo.clearbit.com/tjx.com' },
+            { name: 'The Estée Lauder Companies Inc.', symbol: 'EL', logo: 'https://logo.clearbit.com/elcompanies.com' },
+            { name: 'Electronic Arts Inc.', symbol: 'EA', logo: 'https://logo.clearbit.com/ea.com' },
+            { name: 'Activision Blizzard, Inc.', symbol: 'ATVI', logo: 'https://logo.clearbit.com/activisionblizzard.com' },
+            { name: 'Take-Two Interactive Software, Inc.', symbol: 'TTWO', logo: 'https://logo.clearbit.com/take2games.com' },
+            { name: 'eBay Inc.', symbol: 'EBAY', logo: 'https://logo.clearbit.com/ebay.com' },
+            { name: 'PayPal Holdings, Inc.', symbol: 'PYPL', logo: 'https://logo.clearbit.com/paypal.com' },
+            { name: 'Block, Inc.', symbol: 'SQ', logo: 'https://logo.clearbit.com/block.xyz' },
+            { name: 'Shopify Inc.', symbol: 'SHOP', logo: 'https://logo.clearbit.com/shopify.com' },
+            { name: 'Zoom Video Communications, Inc.', symbol: 'ZM', logo: 'https://logo.clearbit.com/zoom.us' },
+            { name: 'Moderna, Inc.', symbol: 'MRNA', logo: 'https://logo.clearbit.com/modernatx.com' },
+            { name: 'BioNTech SE', symbol: 'BNTX', logo: 'https://logo.clearbit.com/biontech.de' },
+            { name: 'Illumina, Inc.', symbol: 'ILMN', logo: 'https://logo.clearbit.com/illumina.com' },
+            { name: 'Boston Scientific Corporation', symbol: 'BSX', logo: 'https://logo.clearbit.com/bostonscientific.com' },
+            { name: 'Stryker Corporation', symbol: 'SYK', logo: 'https://logo.clearbit.com/stryker.com' },
+            { name: 'Medtronic plc', symbol: 'MDT', logo: 'https://logo.clearbit.com/medtronic.com' },
+            { name: 'Abbott Laboratories', symbol: 'ABT', logo: 'https://logo.clearbit.com/abbott.com' },
+            { name: 'Danaher Corporation', symbol: 'DHR', logo: 'https://logo.clearbit.com/danaher.com' },
+            { name: 'Thermo Fisher Scientific Inc.', symbol: 'TMO', logo: 'https://logo.clearbit.com/thermofisher.com' }
+        ];
+
+        const MOCK_API_DATA = {};
+
+        // --- GLOBAL INSTANCES ---
+        let stockHistoryChart, analystRatingsChart, quarterlyPerformanceChart, revenueBreakdownChart;
+
+        // --- DOM ELEMENTS ---
+        const searchInput = document.getElementById('searchInput');
+        const dashboardContent = document.getElementById('dashboardContent');
+        const initialState = document.getElementById('initialState');
+        const errorState = document.getElementById('errorState');
+        const loadingState = document.getElementById('loadingState');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // --- EVENT LISTENERS ---
+        searchInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                const query = searchInput.value.trim();
+                if (query) handleSearch(query);
+            }
+        });
+
+        // --- MAIN LOGIC ---
+        function handleSearch(query) {
+            const upperQuery = query.toUpperCase();
+            let foundSymbol = null;
+
+            if (MOCK_API_DATA[upperQuery]) {
+                foundSymbol = upperQuery;
+            } else {
+                const lowerQuery = query.toLowerCase();
+                const match = COMPANY_SEARCH_INDEX.find(c => c.name.toLowerCase().includes(lowerQuery) || c.symbol.toUpperCase() === upperQuery);
+                if (match) foundSymbol = match.symbol;
+            }
+
+            if (foundSymbol) {
+                fetchStockData(foundSymbol);
+            } else {
+                showError(`No company found for "${query}". Please try another name or symbol.`);
+            }
+        }
+
+        async function fetchStockData(symbol) {
+            showLoading();
+            // Simulate API call latency
+            await new Promise(resolve => setTimeout(resolve, 800)); 
+            const data = MOCK_API_DATA[symbol];
+            if (data) {
+                updateDashboard(data);
+                showDashboard();
+            } else {
+                showError(`Data not available for "${symbol}".`);
+            }
+        }
+
+        function updateDashboard(data) {
+            // Update Profile
+            document.getElementById('companyLogo').src = data.profile.logo;
+            document.getElementById('companyName').textContent = data.profile.name;
+            document.getElementById('companySymbol').textContent = data.profile.symbol;
+            document.getElementById('stockPrice').textContent = `$${data.profile.price.toFixed(2)}`;
+            const stockChangeEl = document.getElementById('stockChange');
+            const isPositive = data.profile.change >= 0;
+            stockChangeEl.textContent = `${isPositive ? '+' : ''}${data.profile.change.toFixed(2)} (${data.profile.changePercent.toFixed(2)}%)`;
+            stockChangeEl.className = `text-lg font-semibold ${isPositive ? 'text-green-500' : 'text-red-500'}`;
+            
+            // Update Key Metrics
+            const metricsContainer = document.getElementById('keyMetrics');
+            metricsContainer.innerHTML = '';
+            Object.entries(data.metrics).forEach(([key, value]) => {
+                const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                metricsContainer.innerHTML += `
+                    <div>
+                        <div class="text-gray-400">${label}</div>
+                        <div class="font-semibold text-white">${value}</div>
+                    </div>
+                `;
+            });
+
+            // Update Charts
+            createOrUpdateStockHistoryChart(data.history);
+            createOrUpdateAnalystRatingsChart(data.analystRatings);
+            createOrUpdateQuarterlyPerformanceChart(data.quarterlyPerformance);
+            createOrUpdateRevenueBreakdownChart(data.revenueBreakdown);
+            
+            // Update Sentiment Gauge
+            updateSentimentGauge(data.sentiment);
+            
+            // Update News Feed
+            updateNewsFeed(data.news);
+
+            // Re-render icons
+            lucide.createIcons();
+        }
+
+        // --- CHART & UI CREATION ---
+        function createOrUpdateStockHistoryChart(historyData) {
+            const ctx = document.getElementById('stockHistoryChart').getContext('2d');
+            if (stockHistoryChart) stockHistoryChart.destroy();
+            stockHistoryChart = new Chart(ctx, {
+                type: 'candlestick',
+                data: {
+                    datasets: [{
+                        label: 'Stock Price',
+                        data: historyData,
+                        borderColor: '#3B82F6',
+                        color: { up: '#22C55E', down: '#EF4444', unchanged: '#9CA3AF' },
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { type: 'time', time: { unit: 'day' }, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF', callback: v => `$${v.toFixed(2)}` } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function createOrUpdateAnalystRatingsChart(ratingsData) {
+            const ctx = document.getElementById('analystRatingsChart').getContext('2d');
+            if (analystRatingsChart) analystRatingsChart.destroy();
+            analystRatingsChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ratingsData.labels,
+                    datasets: [{
+                        data: ratingsData.data,
+                        backgroundColor: ['#22C55E', '#FBBF24', '#EF4444'],
+                        borderColor: '#1F2937',
+                        borderWidth: 4,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: { 
+                        legend: { position: 'bottom', labels: { color: '#9CA3AF', boxWidth: 12, padding: 20 } }, 
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.label}: ${context.raw} analysts`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function createOrUpdateQuarterlyPerformanceChart(performanceData) {
+            const ctx = document.getElementById('quarterlyPerformanceChart').getContext('2d');
+            if (quarterlyPerformanceChart) quarterlyPerformanceChart.destroy();
+            quarterlyPerformanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: performanceData.labels,
+                    datasets: [
+                        {
+                            label: 'Revenue ($B)',
+                            data: performanceData.revenue,
+                            backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Earnings ($B)',
+                            data: performanceData.earnings,
+                            backgroundColor: 'rgba(34, 197, 94, 0.6)',
+                            borderColor: 'rgba(34, 197, 94, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#9CA3AF' } },
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF', callback: v => `${v}B` } }
+                    },
+                    plugins: { legend: { position: 'top', labels: { color: '#9CA3AF' } } }
+                }
+            });
+        }
+
+        function createOrUpdateRevenueBreakdownChart(breakdownData) {
+            const ctx = document.getElementById('revenueBreakdownChart').getContext('2d');
+            if (revenueBreakdownChart) revenueBreakdownChart.destroy();
+            revenueBreakdownChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: breakdownData.labels,
+                    datasets: [{
+                        data: breakdownData.data,
+                        backgroundColor: ['#3B82F6', '#10B981', '#F97316', '#8B5CF6', '#EC4899'],
+                        borderColor: '#1F2937',
+                        borderWidth: 4,
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let sum = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    let percentage = (context.raw / sum * 100).toFixed(1) + '%';
+                                    return `${context.label}: ${percentage}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updateSentimentGauge(sentiment) {
+            const gaugeEl = document.getElementById('sentimentGauge');
+            let angle, color, label;
+            switch(sentiment) {
+                case 'Bullish': angle = 60; color = '#22C55E'; label = 'Bullish'; break;
+                case 'Neutral': angle = 0; color = '#FBBF24'; label = 'Neutral'; break;
+                case 'Bearish': angle = -60; color = '#EF4444'; label = 'Bearish'; break;
+                default: angle = 0; color = '#9CA3AF'; label = 'Neutral';
+            }
+            gaugeEl.innerHTML = `
+                <div class="relative w-full h-24">
+                    <svg viewBox="0 0 100 50" class="w-full h-full">
+                        <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#374151" stroke-width="8" stroke-linecap="round" />
+                        <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="url(#gradient)" stroke-width="8" stroke-linecap="round" />
+                        <defs>
+                            <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#EF4444" />
+                                <stop offset="50%" stop-color="#FBBF24" />
+                                <stop offset="100%" stop-color="#22C55E" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-full flex items-end justify-center">
+                        <div class="w-1 h-[90%] bg-white rounded-full origin-bottom transition-transform duration-1000 ease-out" style="transform: rotate(${angle}deg);"></div>
+                        <div class="absolute bottom-0 w-4 h-4 bg-white rounded-full -mb-1"></div>
+                    </div>
+                </div>
+                <p class="mt-2 text-xl font-bold" style="color: ${color};">${label}</p>
+            `;
+        }
+        
+        function updateNewsFeed(news) {
+            const newsFeedEl = document.getElementById('news-feed');
+            newsFeedEl.innerHTML = news.map(article => `
+                <div class="pb-3 border-b border-gray-700 last:border-b-0">
+                    <a href="#" class="font-semibold text-white hover:text-blue-400 transition-colors">${article.title}</a>
+                    <div class="text-sm text-gray-500 mt-1 flex justify-between">
+                        <span>${article.source}</span>
+                        <span>${article.time}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // --- DATA GENERATORS (for demo) ---
+        function generateCandlestickData(basePrice) {
+            let data = [];
+            let date = new Date();
+            date.setDate(date.getDate() - 60);
+            let price = basePrice;
+            for (let i = 0; i < 60; i++) {
+                const open = price;
+                const close = open + (Math.random() - 0.49) * (price * 0.03);
+                const high = Math.max(open, close) + Math.random() * (price * 0.015);
+                const low = Math.min(open, close) - Math.random() * (price * 0.015);
+                data.push({ x: date.getTime(), o: open, h: high, l: low, c: close });
+                price = close;
+                date.setDate(date.getDate() + 1);
+            }
+            return data;
+        }
+
+        function generateNews(companyName) {
+            const sources = ['Reuters', 'Bloomberg', 'WSJ', 'TechCrunch', 'CNBC'];
+            return [
+                { title: `${companyName} Announces Record Quarterly Earnings`, source: sources[0], time: '2h ago' },
+                { title: `New Product Launch from ${companyName} Exceeds Expectations`, source: sources[3], time: '8h ago' },
+                { title: `Analysts Upgrade ${companyName} to 'Strong Buy'`, source: sources[1], time: '1d ago' },
+                { title: `Market Reacts to ${companyName}'s Future Growth Strategy`, source: sources[2], time: '2d ago' },
+            ];
+        }
+
+        function generateCompanyData(company) {
+            const basePrice = 50 + Math.random() * 500;
+            const change = (Math.random() - 0.5) * (basePrice * 0.1);
+            const changePercent = (change / basePrice) * 100;
+            const marketCap = (Math.random() * 2500 + 50).toFixed(1) + 'B';
+            const peRatio = (Math.random() * 80 + 10).toFixed(1);
+            const dividendYield = (Math.random() * 5).toFixed(2) + '%';
+            const high52 = (basePrice * (1 + Math.random() * 0.3)).toFixed(2);
+            const low52 = (basePrice * (1 - Math.random() * 0.3)).toFixed(2);
+            const volume = (Math.random() * 100 + 5).toFixed(1) + 'M';
+            
+            const buyRatings = Math.floor(Math.random() * 50) + 5;
+            const holdRatings = Math.floor(Math.random() * 20) + 2;
+            const sellRatings = Math.floor(Math.random() * 5);
+
+            const qLabels = ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24'];
+            const revenue = qLabels.map(() => (Math.random() * 20 + 10).toFixed(1));
+            const earnings = revenue.map(r => (r * (Math.random() * 0.3 + 0.1)).toFixed(1));
+
+            const breakdownLabels = ['Product A', 'Services', 'Product B', 'International', 'Other'];
+            const breakdownData = Array(5).fill(0).map(() => Math.random() * 100);
+
+            return {
+                profile: { name: company.name, symbol: company.symbol, price: basePrice, change, changePercent, logo: company.logo },
+                metrics: { marketCap, peRatio, dividendYield, '52W High': high52, '52W Low': low52, volume },
+                analystRatings: { labels: ['Buy', 'Hold', 'Sell'], data: [buyRatings, holdRatings, sellRatings] },
+                history: generateCandlestickData(basePrice),
+                sentiment: ['Bullish', 'Neutral', 'Bearish'][Math.floor(Math.random() * 3)],
+                news: generateNews(company.name.split(' ')[0]),
+                quarterlyPerformance: { labels: qLabels, revenue, earnings },
+                revenueBreakdown: { labels: breakdownLabels.slice(0, 3 + Math.floor(Math.random()*2)), data: breakdownData.slice(0, 3 + Math.floor(Math.random()*2)) }
+            };
+        }
+        
+        // --- UI STATE MANAGEMENT ---
+        function showLoading() { dashboardContent.classList.add('hidden'); initialState.classList.add('hidden'); errorState.classList.add('hidden'); loadingState.classList.remove('hidden'); }
+        function showDashboard() { loadingState.classList.add('hidden'); errorState.classList.add('hidden'); initialState.classList.add('hidden'); dashboardContent.classList.remove('hidden'); }
+        function showError(message) { loadingState.classList.add('hidden'); dashboardContent.classList.add('hidden'); initialState.classList.add('hidden'); errorMessage.textContent = message; errorState.classList.remove('hidden'); }
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Generate mock data for all companies in the index
+            COMPANY_SEARCH_INDEX.forEach(company => {
+                MOCK_API_DATA[company.symbol] = generateCompanyData(company);
+            });
+            lucide.createIcons();
+            // Optional: load a default stock on page load
+            handleSearch('AAPL');
+        });
+    </script>
+</body>
+</html>
